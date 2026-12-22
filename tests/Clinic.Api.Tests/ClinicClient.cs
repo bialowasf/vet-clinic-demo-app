@@ -39,5 +39,8 @@ public sealed class ClinicClient : IAsyncDisposable
 
     public Task<HttpResponseMessage> DayList() => Http.GetAsync($"/api/appointments?date={Day}");
 
+    public Task<HttpResponseMessage> Cancel(long id, string asOf = AsOf) =>
+        Http.PostAsync($"/api/v2/appointments/{id}/cancel?asOf={asOf}", null);
+
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 }

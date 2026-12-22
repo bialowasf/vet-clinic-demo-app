@@ -1,0 +1,286 @@
+﻿{
+  openapi: 3.0.4,
+  info: {
+    title: Clinic.Api,
+    version: 1.0
+  },
+  paths: {
+    /api/vets: {
+      get: {
+        tags: [
+          AppointmentEndpoints
+        ],
+        summary: Weterynarze,
+        responses: {
+          200: {
+            description: OK,
+            content: {
+              application/json: {
+                schema: {
+                  type: array,
+                  items: {
+                    $ref: #/components/schemas/VetResponse
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    /api/appointments: {
+      get: {
+        tags: [
+          AppointmentEndpoints
+        ],
+        summary: Wizyty wybranego dnia,
+        description: date: dzień w formacie RRRR-MM-DD. Domyślnie 2027-03-12.,
+        parameters: [
+          {
+            name: date,
+            in: query,
+            schema: {
+              type: string
+            }
+          }
+        ],
+        responses: {
+          200: {
+            description: OK,
+            content: {
+              application/json: {
+                schema: {
+                  type: array,
+                  items: {
+                    $ref: #/components/schemas/AppointmentResponse
+                  }
+                }
+              }
+            }
+          },
+          400: {
+            description: Bad Request,
+            content: {
+              application/problem+json: {
+                schema: {
+                  $ref: #/components/schemas/HttpValidationProblemDetails
+                }
+              }
+            }
+          }
+        }
+      },
+      post: {
+        tags: [
+          AppointmentEndpoints
+        ],
+        summary: Rezerwacja wizyty,
+        description: Opcjonalny asOf ustala czas, względem którego wizyta jest uznawana za przeszłą. Format: RRRR-MM-DDTHH:mm.,
+        parameters: [
+          {
+            name: asOf,
+            in: query,
+            schema: {
+              type: string
+            }
+          }
+        ],
+        requestBody: {
+          content: {
+            application/json: {
+              schema: {
+                $ref: #/components/schemas/BookingRequest
+              }
+            }
+          },
+          required: true
+        },
+        responses: {
+          201: {
+            description: Created,
+            content: {
+              application/json: {
+                schema: {
+                  $ref: #/components/schemas/AppointmentResponse
+                }
+              }
+            }
+          },
+          400: {
+            description: Bad Request,
+            content: {
+              application/problem+json: {
+                schema: {
+                  $ref: #/components/schemas/ProblemDetails
+                }
+              }
+            }
+          },
+          409: {
+            description: Conflict,
+            content: {
+              application/problem+json: {
+                schema: {
+                  $ref: #/components/schemas/ProblemDetails
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  components: {
+    schemas: {
+      AppointmentResponse: {
+        type: object,
+        properties: {
+          id: {
+            type: integer,
+            format: int64
+          },
+          vetCode: {
+            type: string,
+            nullable: true
+          },
+          vetName: {
+            type: string,
+            nullable: true
+          },
+          petName: {
+            type: string,
+            nullable: true
+          },
+          ownerName: {
+            type: string,
+            nullable: true
+          },
+          start: {
+            type: string,
+            nullable: true
+          },
+          end: {
+            type: string,
+            nullable: true
+          },
+          durationMinutes: {
+            type: integer,
+            format: int32
+          }
+        },
+        additionalProperties: false
+      },
+      BookingRequest: {
+        type: object,
+        properties: {
+          vetCode: {
+            type: string,
+            nullable: true
+          },
+          petName: {
+            type: string,
+            nullable: true
+          },
+          ownerName: {
+            type: string,
+            nullable: true
+          },
+          start: {
+            type: string,
+            nullable: true
+          },
+          durationMinutes: {
+            type: integer,
+            format: int32
+          },
+          visitType: {
+            type: string,
+            nullable: true
+          }
+        },
+        additionalProperties: false
+      },
+      HttpValidationProblemDetails: {
+        type: object,
+        properties: {
+          type: {
+            type: string,
+            nullable: true
+          },
+          title: {
+            type: string,
+            nullable: true
+          },
+          status: {
+            type: integer,
+            format: int32,
+            nullable: true
+          },
+          detail: {
+            type: string,
+            nullable: true
+          },
+          instance: {
+            type: string,
+            nullable: true
+          },
+          errors: {
+            type: object,
+            additionalProperties: {
+              type: array,
+              items: {
+                type: string
+              }
+            },
+            nullable: true
+          }
+        }
+      },
+      ProblemDetails: {
+        type: object,
+        properties: {
+          type: {
+            type: string,
+            nullable: true
+          },
+          title: {
+            type: string,
+            nullable: true
+          },
+          status: {
+            type: integer,
+            format: int32,
+            nullable: true
+          },
+          detail: {
+            type: string,
+            nullable: true
+          },
+          instance: {
+            type: string,
+            nullable: true
+          }
+        }
+      },
+      VetResponse: {
+        type: object,
+        properties: {
+          code: {
+            type: string,
+            nullable: true
+          },
+          name: {
+            type: string,
+            nullable: true
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  tags: [
+    {
+      name: AppointmentEndpoints
+    }
+  ]
+}

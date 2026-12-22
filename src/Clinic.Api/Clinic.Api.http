@@ -41,3 +41,10 @@ Content-Type: application/json
   "visitType": "Zabieg"
 }
 
+
+### v2: wizyty dnia ze statusem
+GET {{host}}/api/v2/appointments?date={{day}}
+
+### v2: odwołanie wizyty Mruczka (flaga VisitCancellation)
+POST {{host}}/api/v2/appointments/2/cancel?asOf={{asOf}}
+

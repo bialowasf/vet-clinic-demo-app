@@ -1,0 +1,46 @@
+﻿[
+  {
+    id: 1,
+    vetCode: V01,
+    vetName: Anna Kot,
+    petName: Burek,
+    ownerName: Ewa Nowak,
+    start: 2027-03-12T09:00:00,
+    end: 2027-03-12T09:30:00,
+    durationMinutes: 30,
+    status: Scheduled
+  },
+  {
+    id: 2,
+    vetCode: V01,
+    vetName: Anna Kot,
+    petName: Mruczek,
+    ownerName: Jan Wiśniewski,
+    start: 2027-03-12T10:00:00,
+    end: 2027-03-12T10:45:00,
+    durationMinutes: 45,
+    status: Cancelled
+  },
+  {
+    id: 4,
+    vetCode: V02,
+    vetName: Marek Lis,
+    petName: Azor,
+    ownerName: Piotr Lewandowski,
+    start: 2027-03-12T10:00:00,
+    end: 2027-03-12T10:30:00,
+    durationMinutes: 30,
+    status: Scheduled
+  },
+  {
+    id: 3,
+    vetCode: V01,
+    vetName: Anna Kot,
+    petName: Reks,
+    ownerName: Olga Maj,
+    start: 2027-03-12T11:00:00,
+    end: 2027-03-12T11:30:00,
+    durationMinutes: 30,
+    status: Scheduled
+  }
+]

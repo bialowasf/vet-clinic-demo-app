@@ -33,7 +33,52 @@ internal static class AppointmentEndpoints
     {
         if (!TryDate(date ?? "2027-03-12", out var day))
             return InvalidDate();
-        return Results.Ok(Read(AppointmentBook.ListDay(database.ConnectionString, day)));
+        var scheduled = AppointmentBook.ListDay(database.ConnectionString, day).Rows.Cast<DataRow>()
+            .Where(row => (string)row["Status"] != Cancelled);
+        return Results.Ok(scheduled.Select(ToResponse).ToArray());
+    }
+
+    internal static IResult ListV2(ClinicDatabase database, string? date)
+    {
+        if (!TryDate(date ?? "2027-03-12", out var day))
+            return InvalidDate();
+        return Results.Ok(AppointmentBook.ListDay(database.ConnectionString, day).Rows.Cast<DataRow>()
+            .Select(ToResponseV2).ToArray());
+    }
+
+    internal static async Task<IResult> Cancel(ClinicDatabase database, IFeatureManager features, long id, string? asOf)
+    {
+        if (!await features.IsEnabledAsync(FeatureFlags.VisitCancellation))
+            return Results.Problem(title: "Nie znaleziono zasobu.", statusCode: StatusCodes.Status404NotFound);
+        var clock = DateTime.Now;
+        if (asOf is not null && !TryTimestamp(asOf, out clock))
+            return InvalidDate();
+
+        var row = AppointmentBook.Cancel(database.ConnectionString, id, clock).Rows[0];
+        var status = (string)row["Status"];
+        if (status == "OK")
+        {
+            var visit = AppointmentBook.ListDay(database.ConnectionString, FindDay(database, id)).Rows.Cast<DataRow>()
+                .Single(item => (long)item["Id"] == id);
+            return Results.Ok(ToResponseV2(visit));
+        }
+
+        return Results.Problem(title: (string)row["Message"], statusCode: status switch
+        {
+            "NOT_FOUND" => StatusCodes.Status404NotFound,
+            "ALREADY_CANCELLED" => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status422UnprocessableEntity
+        });
+    }
+
+    private static DateTime FindDay(ClinicDatabase database, long id)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(database.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT substr(Start, 1, 10) FROM Appointments WHERE Id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        return DateTime.ParseExact((string)command.ExecuteScalar()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
     internal static async Task<IResult> Book(ClinicDatabase database, IFeatureManager features, BookingRequest request,
@@ -61,7 +106,8 @@ internal static class AppointmentEndpoints
         var message = (string)row["Message"];
         if (status == "OK")
         {
-            var created = Read(AppointmentBook.ListDay(database.ConnectionString, start.Date))
+            var created = AppointmentBook.ListDay(database.ConnectionString, start.Date).Rows.Cast<DataRow>()
+                .Select(ToResponse)
                 .Single(item => item.Id == (long)row["Id"]);
             return Results.Created($"/api/appointments/{created.Id}", created);
         }
@@ -88,16 +134,28 @@ internal static class AppointmentEndpoints
         return true;
     }
 
-    private static AppointmentResponse[] Read(DataTable table) => table.Rows.Cast<DataRow>().Select(row =>
-        new AppointmentResponse(
-            (long)row["Id"],
-            (string)row["VetCode"],
-            (string)row["VetName"],
-            (string)row["PetName"],
-            (string)row["OwnerName"],
-            (string)row["Start"],
-            (string)row["End"],
-            Convert.ToInt32(row["DurationMinutes"]))).ToArray();
+    private static AppointmentResponse ToResponse(DataRow row) => new(
+        (long)row["Id"],
+        (string)row["VetCode"],
+        (string)row["VetName"],
+        (string)row["PetName"],
+        (string)row["OwnerName"],
+        (string)row["Start"],
+        (string)row["End"],
+        Convert.ToInt32(row["DurationMinutes"]));
+
+    private static AppointmentV2Response ToResponseV2(DataRow row) => new(
+        (long)row["Id"],
+        (string)row["VetCode"],
+        (string)row["VetName"],
+        (string)row["PetName"],
+        (string)row["OwnerName"],
+        (string)row["Start"],
+        (string)row["End"],
+        Convert.ToInt32(row["DurationMinutes"]),
+        (string)row["Status"]);
+
+    private const string Cancelled = "Cancelled";
 }
 
 internal sealed record VetResponse(string Code, string Name);
@@ -105,3 +163,5 @@ internal sealed record BookingRequest(string VetCode, string PetName, string Own
     string? VisitType = null);
 internal sealed record AppointmentResponse(long Id, string VetCode, string VetName, string PetName, string OwnerName,
     string Start, string End, int DurationMinutes);
+internal sealed record AppointmentV2Response(long Id, string VetCode, string VetName, string PetName, string OwnerName,
+    string Start, string End, int DurationMinutes, string Status);

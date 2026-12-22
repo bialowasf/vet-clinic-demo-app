@@ -1,5 +1,7 @@
 ﻿{
   type: https://tools.ietf.org/html/rfc9110#section-15.5.1,
   title: Podaj zwierzę, opiekuna i dodatni czas wizyty.,
-  status: 400
+  status: 400,
+  traceId: {Scrubbed},
+  code: LAPA-400
 }

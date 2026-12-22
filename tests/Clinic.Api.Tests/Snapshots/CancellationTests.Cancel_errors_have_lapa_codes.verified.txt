@@ -1,0 +1,17 @@
+﻿{
+  again: {
+    status: 409,
+    code: LAPA-409,
+    title: Wizyta jest już odwołana.
+  },
+  missing: {
+    status: 404,
+    code: LAPA-404,
+    title: Nie ma takiej wizyty.
+  },
+  late: {
+    status: 422,
+    code: LAPA-422,
+    title: Wizytę można odwołać najpóźniej 2 godziny przed jej początkiem.
+  }
+}

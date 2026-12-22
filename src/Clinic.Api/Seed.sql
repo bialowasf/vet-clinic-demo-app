@@ -5,7 +5,8 @@ CREATE TABLE Appointments (
     PetName TEXT NOT NULL,
     OwnerName TEXT NOT NULL,
     Start TEXT NOT NULL,
-    DurationMinutes INTEGER NOT NULL);
+    DurationMinutes INTEGER NOT NULL,
+    Status TEXT NOT NULL DEFAULT 'Scheduled');
 
 INSERT INTO Vets VALUES ('V01', 'Anna Kot'), ('V02', 'Marek Lis');
 INSERT INTO Appointments (VetCode, PetName, OwnerName, Start, DurationMinutes) VALUES
