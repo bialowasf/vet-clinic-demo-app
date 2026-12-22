@@ -8,6 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="VerifyXunit" />
+    <Using Include="VerifyTests" />
+    <Using Include="VerifyXunit.Verifier" Static="true" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

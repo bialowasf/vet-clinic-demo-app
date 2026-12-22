@@ -70,14 +70,20 @@ namespace Clinic.Legacy
                     return result;
                 }
 
-                var sameStart = DbHelper.GetTable(connection, "Clash",
-                    "SELECT Id FROM Appointments WHERE VetCode = $vet AND Start = $start",
+                var end = start.AddMinutes(durationMinutes);
+                var sameDay = DbHelper.GetTable(connection, "Clash",
+                    "SELECT Start, DurationMinutes FROM Appointments WHERE VetCode = $vet AND substr(Start, 1, 10) = $day",
                     new SqliteParameter("$vet", vetCode),
-                    new SqliteParameter("$start", Format(start)));
-                if (sameStart.Rows.Count > 0)
+                    new SqliteParameter("$day", start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                foreach (DataRow other in sameDay.Rows)
                 {
-                    result.Rows.Add("CONFLICT", "Ten weterynarz ma już wizytę o tej godzinie rozpoczęcia.", 0L);
-                    return result;
+                    var otherStart = Parse(other["Start"]);
+                    var otherEnd = otherStart.AddMinutes(Convert.ToInt32(other["DurationMinutes"]));
+                    if (start < otherEnd && otherStart < end)
+                    {
+                        result.Rows.Add("CONFLICT", "Lekarz ma w tym czasie inną wizytę.", 0L);
+                        return result;
+                    }
                 }
 
                 using (var insert = connection.CreateCommand())
