@@ -28,3 +28,16 @@ Content-Type: application/json
   "start": "2027-03-12T10:00",
   "durationMinutes": 20
 }
+
+### Rodzaj wizyty (flaga VisitTypes)
+POST {{host}}/api/appointments?asOf={{asOf}}
+Content-Type: application/json
+
+{
+  "vetCode": "V02",
+  "petName": "Fela",
+  "ownerName": "Adam Kowal",
+  "start": "2027-03-12T12:00",
+  "visitType": "Zabieg"
+}
+

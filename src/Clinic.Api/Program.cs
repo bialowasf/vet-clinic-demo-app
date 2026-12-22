@@ -1,7 +1,9 @@
 using Clinic.Api;
+using Microsoft.FeatureManagement;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(_ => ClinicDatabase.Create());
+builder.Services.AddFeatureManagement();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

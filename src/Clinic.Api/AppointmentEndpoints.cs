@@ -1,12 +1,20 @@
 using System.Data;
 using System.Globalization;
 using Clinic.Legacy;
+using Microsoft.FeatureManagement;
 
 namespace Clinic.Api;
 
 internal static class AppointmentEndpoints
 {
     private const string TimestampFormat = "yyyy-MM-ddTHH:mm:ss";
+
+    private static readonly Dictionary<string, int> VisitTypeDurations = new()
+    {
+        ["Szczepienie"] = 15,
+        ["Konsultacja"] = 30,
+        ["Zabieg"] = 60
+    };
 
     internal static IResult Vets(ClinicDatabase database)
     {
@@ -28,7 +36,8 @@ internal static class AppointmentEndpoints
         return Results.Ok(Read(AppointmentBook.ListDay(database.ConnectionString, day)));
     }
 
-    internal static IResult Book(ClinicDatabase database, BookingRequest request, string? asOf)
+    internal static async Task<IResult> Book(ClinicDatabase database, IFeatureManager features, BookingRequest request,
+        string? asOf)
     {
         if (!TryTimestamp(request.Start, out var start))
             return InvalidDate();
@@ -36,8 +45,18 @@ internal static class AppointmentEndpoints
         if (asOf is not null && !TryTimestamp(asOf, out clock))
             return InvalidDate();
 
+        var duration = request.DurationMinutes;
+        if (request.VisitType is not null && await features.IsEnabledAsync(FeatureFlags.VisitTypes))
+        {
+            if (!VisitTypeDurations.TryGetValue(request.VisitType, out duration))
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["visitType"] = ["Dozwolone rodzaje wizyt: Szczepienie, Konsultacja, Zabieg."]
+                });
+        }
+
         var row = AppointmentBook.Book(database.ConnectionString, request.VetCode, request.PetName,
-            request.OwnerName, start, request.DurationMinutes, clock).Rows[0];
+            request.OwnerName, start, duration, clock).Rows[0];
         var status = (string)row["Status"];
         var message = (string)row["Message"];
         if (status == "OK")
@@ -82,6 +101,7 @@ internal static class AppointmentEndpoints
 }
 
 internal sealed record VetResponse(string Code, string Name);
-internal sealed record BookingRequest(string VetCode, string PetName, string OwnerName, string Start, int DurationMinutes);
+internal sealed record BookingRequest(string VetCode, string PetName, string OwnerName, string Start, int DurationMinutes,
+    string? VisitType = null);
 internal sealed record AppointmentResponse(long Id, string VetCode, string VetName, string PetName, string OwnerName,
     string Start, string End, int DurationMinutes);

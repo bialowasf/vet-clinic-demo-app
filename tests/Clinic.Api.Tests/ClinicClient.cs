@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 
 namespace Clinic.Api.Tests;
 
@@ -18,15 +20,21 @@ public sealed class ClinicClient : IAsyncDisposable
 
     public HttpClient Http { get; }
 
+    public static ClinicClient WithFeature(string name, bool enabled) =>
+        new(new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { [$"FeatureManagement:{name}"] = enabled.ToString() }))));
+
     public Task<HttpResponseMessage> Book(string vet, string start, int minutes, string pet = "Figa",
-        string owner = "Anna Test", string asOf = AsOf) =>
+        string owner = "Anna Test", string asOf = AsOf, string? visitType = null) =>
         Http.PostAsJsonAsync($"/api/appointments?asOf={asOf}", new
         {
             vetCode = vet,
             petName = pet,
             ownerName = owner,
             start,
-            durationMinutes = minutes
+            durationMinutes = minutes,
+            visitType
         });
 
     public Task<HttpResponseMessage> DayList() => Http.GetAsync($"/api/appointments?date={Day}");
