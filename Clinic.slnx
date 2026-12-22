@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src\Clinic.Api\Clinic.Api.csproj" />
+  <Project Path="src\Clinic.Legacy\Clinic.Legacy.csproj" />
+  <Project Path="tests\Clinic.Api.Tests\Clinic.Api.Tests.csproj" />
+</Solution>

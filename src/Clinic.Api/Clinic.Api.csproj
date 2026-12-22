@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <ProjectReference Include="..\Clinic.Legacy\Clinic.Legacy.csproj" />
+    <EmbeddedResource Include="Seed.sql" LogicalName="Clinic.Seed.sql" />
+  </ItemGroup>
+</Project>

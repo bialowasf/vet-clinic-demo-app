@@ -1,0 +1,116 @@
+using System;
+using System.Data;
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+
+namespace Clinic.Legacy
+{
+    public static class AppointmentBook
+    {
+        public static DataTable ListDay(string connectionString, DateTime day)
+        {
+            var period = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            using (var connection = new SqliteConnection(connectionString))
+            {
+                connection.Open();
+                var table = DbHelper.GetTable(connection, "Appointments",
+                    "SELECT a.Id, a.VetCode, v.Name AS VetName, a.PetName, a.OwnerName, a.Start, a.DurationMinutes " +
+                    "FROM Appointments a JOIN Vets v ON v.Code = a.VetCode " +
+                    "WHERE substr(a.Start, 1, 10) = $day ORDER BY a.Start, a.VetCode",
+                    new SqliteParameter("$day", period));
+                table.Columns.Add("End", typeof(string));
+                foreach (DataRow row in table.Rows)
+                {
+                    var start = Parse(row["Start"]);
+                    row["End"] = start.AddMinutes(Convert.ToInt32(row["DurationMinutes"]))
+                        .ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+                }
+
+                return table;
+            }
+        }
+
+        public static DataTable Book(string connectionString, string vetCode, string petName, string ownerName,
+            DateTime start, int durationMinutes)
+        {
+            return Book(connectionString, vetCode, petName, ownerName, start, durationMinutes, DateTime.Now);
+        }
+
+        public static DataTable Book(string connectionString, string vetCode, string petName, string ownerName,
+            DateTime start, int durationMinutes, DateTime asOf)
+        {
+            var result = new DataTable("Booking");
+            result.Columns.Add("Status", typeof(string));
+            result.Columns.Add("Message", typeof(string));
+            result.Columns.Add("Id", typeof(long));
+            start = new DateTime(start.Year, start.Month, start.Day, start.Hour, start.Minute, 0);
+
+            #region Rezerwacja
+            if (string.IsNullOrWhiteSpace(petName) || string.IsNullOrWhiteSpace(ownerName) || durationMinutes <= 0)
+            {
+                result.Rows.Add("INVALID", "Podaj zwierzę, opiekuna i dodatni czas wizyty.", 0L);
+                return result;
+            }
+
+            if (start < asOf)
+            {
+                result.Rows.Add("PAST", "Nie można rezerwować wizyty w przeszłości.", 0L);
+                return result;
+            }
+
+            using (var connection = new SqliteConnection(connectionString))
+            {
+                connection.Open();
+                var vet = DbHelper.GetTable(connection, "Vet",
+                    "SELECT Code FROM Vets WHERE Code = $code",
+                    new SqliteParameter("$code", vetCode));
+                if (vet.Rows.Count == 0)
+                {
+                    result.Rows.Add("UNKNOWN", "Nie ma takiego weterynarza.", 0L);
+                    return result;
+                }
+
+                var sameStart = DbHelper.GetTable(connection, "Clash",
+                    "SELECT Id FROM Appointments WHERE VetCode = $vet AND Start = $start",
+                    new SqliteParameter("$vet", vetCode),
+                    new SqliteParameter("$start", Format(start)));
+                if (sameStart.Rows.Count > 0)
+                {
+                    result.Rows.Add("CONFLICT", "Ten weterynarz ma już wizytę o tej godzinie rozpoczęcia.", 0L);
+                    return result;
+                }
+
+                using (var insert = connection.CreateCommand())
+                {
+                    insert.CommandText =
+                        "INSERT INTO Appointments (VetCode, PetName, OwnerName, Start, DurationMinutes) " +
+                        "VALUES ($vet, $pet, $owner, $start, $minutes)";
+                    insert.Parameters.AddWithValue("$vet", vetCode);
+                    insert.Parameters.AddWithValue("$pet", petName.Trim());
+                    insert.Parameters.AddWithValue("$owner", ownerName.Trim());
+                    insert.Parameters.AddWithValue("$start", Format(start));
+                    insert.Parameters.AddWithValue("$minutes", durationMinutes);
+                    insert.ExecuteNonQuery();
+                    using (var id = connection.CreateCommand())
+                    {
+                        id.CommandText = "SELECT last_insert_rowid()";
+                        result.Rows.Add("OK", "Zarezerwowano wizytę.", (long)id.ExecuteScalar());
+                    }
+                }
+            }
+            #endregion
+
+            return result;
+        }
+
+        private static DateTime Parse(object value)
+        {
+            return DateTime.ParseExact((string)value, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+        }
+
+        private static string Format(DateTime value)
+        {
+            return value.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+        }
+    }
+}

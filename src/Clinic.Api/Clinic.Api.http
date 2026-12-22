@@ -1,0 +1,30 @@
+@host = http://localhost:5190
+@day = 2027-03-12
+@asOf = 2027-03-12T08:00
+
+### Dzień ćwiczenia
+GET {{host}}/api/appointments?date={{day}}
+
+### Nakładanie: Mruczek trwa do 10:45, a ta wizyta zaczyna się o 10:30
+POST {{host}}/api/appointments?asOf={{asOf}}
+Content-Type: application/json
+
+{
+  "vetCode": "V01",
+  "petName": "Figa",
+  "ownerName": "Anna Test",
+  "start": "2027-03-12T10:30",
+  "durationMinutes": 30
+}
+
+### Ta sama godzina rozpoczęcia: odrzucenie
+POST {{host}}/api/appointments?asOf={{asOf}}
+Content-Type: application/json
+
+{
+  "vetCode": "V01",
+  "petName": "Figa",
+  "ownerName": "Anna Test",
+  "start": "2027-03-12T10:00",
+  "durationMinutes": 20
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Przychodnia Łapa</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <div>
+      <p class="eyebrow">Przychodnia weterynaryjna Łapa</p>
+      <h1>Piątek, 12 marca 2027</h1>
+    </div>
+    <p class="clock">Czas ćwiczenia: 08:00</p>
+  </header>
+
+  <main>
+    <section class="board" aria-label="Plan dnia">
+      <div class="hours" id="hours"></div>
+      <div class="columns" id="columns"></div>
+    </section>
+
+    <form id="booking">
+      <h2>Nowa wizyta</h2>
+      <label>Weterynarz<select id="vet" name="vetCode" required></select></label>
+      <label>Zwierzę<input id="pet" name="petName" value="Figa" required maxlength="40"></label>
+      <label>Opiekun<input id="owner" name="ownerName" value="Anna Test" required maxlength="40"></label>
+      <label>Początek<select id="start" name="start"></select></label>
+      <label>Czas
+        <select id="duration" name="durationMinutes">
+          <option value="15">15 min</option>
+          <option value="30" selected>30 min</option>
+          <option value="45">45 min</option>
+          <option value="60">60 min</option>
+        </select>
+      </label>
+      <button type="submit">Zarezerwuj</button>
+      <p id="result" role="status"></p>
+    </form>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

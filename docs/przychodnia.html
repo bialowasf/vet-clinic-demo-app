@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System rezerwacji wizyt - Przychodnia Łapa</title>
+  <style>
+    :root { color: #1f2933; background: #fff; font: 16px/1.6 "Segoe UI", Arial, sans-serif; }
+    body { margin: 0; }
+    .page { display: grid; grid-template-columns: 220px minmax(0, 820px); gap: 48px; max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; }
+    nav { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+    nav p { margin: 0 0 8px; font-weight: 600; }
+    nav ol { margin: 0; padding-left: 20px; }
+    nav a { color: #1f2933; text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.2; }
+    .meta { margin: 0 0 32px; color: #52606d; }
+    h2 { margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid #d9dee3; font-size: 22px; }
+    h3 { margin: 28px 0 8px; font-size: 17px; }
+    p, ul, ol { margin: 0 0 12px; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 15px; }
+    th, td { padding: 8px 10px; border: 1px solid #d9dee3; text-align: left; vertical-align: top; }
+    th { background: #f5f7f9; font-weight: 600; }
+    code { font: 14px Consolas, monospace; background: #f5f7f9; padding: 1px 4px; }
+    pre { margin: 8px 0 16px; padding: 12px 14px; background: #f5f7f9; border: 1px solid #d9dee3; overflow-x: auto; font: 14px/1.5 Consolas, monospace; }
+    pre code { background: none; padding: 0; }
+    figure { margin: 16px 0 20px; }
+    figcaption { margin-top: 6px; color: #52606d; font-size: 14px; }
+    svg { display: block; width: 100%; height: auto; }
+    svg text { font: 13px "Segoe UI", Arial, sans-serif; fill: #1f2933; }
+    svg .small { font-size: 12px; fill: #52606d; }
+    .note { margin: 16px 0; padding: 12px 16px; border-left: 4px solid #3e6b89; background: #f3f7fa; }
+    .ticket { margin: 16px 0; padding: 16px 20px; border: 1px solid #d9dee3; }
+    .ticket dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 0 0 12px; }
+    .ticket dt { color: #52606d; }
+    .ticket dd { margin: 0; }
+    .step { margin: 20px 0; padding: 16px 20px; border: 1px solid #d9dee3; }
+    .step h3 { margin-top: 0; }
+    .tabs { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 24px 0; background: #fff; border-bottom: 1px solid #d9dee3; }
+    .tabs a { padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; color: #52606d; text-decoration: none; font-size: 15px; }
+    .tabs a:hover { color: #1f2933; }
+    .tabs a[aria-selected="true"] { margin-bottom: -1px; border-color: #d9dee3; background: #fff; color: #1f2933; font-weight: 600; }
+    .tab[hidden] { display: none; }
+    .single { grid-template-columns: minmax(0, 820px); justify-content: center; }
+    .memo { margin: 16px 0; padding: 16px 20px; border: 1px solid #d9dee3; border-left: 4px solid #8a5a2b; background: #fdfaf6; }
+    .memo .from { margin-bottom: 8px; color: #52606d; font-size: 14px; }
+    .story { margin: 16px 0; padding: 12px 16px; border-left: 4px solid #3e6b89; background: #f3f7fa; }
+    .done { margin: 20px 0; padding: 12px 16px; border: 1px solid #b7d3c2; background: #f3f9f5; }
+    @media (max-width: 860px) { .page { display: block; } nav { position: static; margin-bottom: 32px; } }
+  </style>
+</head>
+<body>
+<div class="tabs" role="tablist">
+  <a href="#system" role="tab">System</a>
+  <a href="#zadanie-1" role="tab">1. Przejęcie systemu</a>
+  <a href="#zadanie-2" role="tab">2. Rodzaje wizyt</a>
+  <a href="#zadanie-3" role="tab">3. Odwołanie wizyty</a>
+  <a href="#zadanie-4" role="tab">4. Usunięcie flagi</a>
+  <a href="#zadanie-5" role="tab">5. Decyzje architektoniczne</a>
+</div>
+
+<section class="tab page" id="system" role="tabpanel">
+  <nav>
+    <p>Spis treści</p>
+    <ol>
+      <li><a href="#cel">Cel systemu</a></li>
+      <li><a href="#architektura">Architektura</a></li>
+      <li><a href="#dane">Model danych</a></li>
+      <li><a href="#api">Interfejs API</a></li>
+      <li><a href="#reguly">Reguły rezerwacji</a></li>
+      <li><a href="#czas">Obsługa czasu</a></li>
+      <li><a href="#start">Dane startowe</a></li>
+      <li><a href="#uruchomienie">Uruchomienie</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <h1>System rezerwacji wizyt</h1>
+    <p class="meta">Przychodnia weterynaryjna Łapa. Dokumentacja techniczna dla zespołu przejmującego utrzymanie.</p>
+
+    <h2 id="cel">1. Cel systemu</h2>
+    <p>System prowadzi kalendarz wizyt dwóch lekarzy weterynarii. Recepcja korzysta z niego w dwóch sytuacjach: przegląda plan wybranego dnia oraz zapisuje nową wizytę na prośbę opiekuna zwierzęcia.</p>
+    <p>Wizyta jest przypisana do jednego lekarza, ma godzinę rozpoczęcia i czas trwania w minutach. Godziny zakończenia system nie zapisuje, tylko wylicza ją przy odczycie.</p>
+    <table>
+      <tr><th>Przypadek użycia</th><th>Aktor</th><th>Wynik</th></tr>
+      <tr><td>Przegląd dnia</td><td>Recepcja</td><td>Lista wizyt wszystkich lekarzy z godziną rozpoczęcia i zakończenia</td></tr>
+      <tr><td>Rezerwacja wizyty</td><td>Recepcja</td><td>Nowa wizyta w kalendarzu albo komunikat z powodem odmowy</td></tr>
+      <tr><td>Lista lekarzy</td><td>Recepcja, ekran kalendarza</td><td>Kody i nazwiska lekarzy</td></tr>
+    </table>
+
+    <h2 id="architektura">2. Architektura</h2>
+    <p>Rozwiązanie składa się z dwóch projektów produkcyjnych i jednego projektu testowego. Logika rezerwacji znajduje się w bibliotece napisanej kilka lat temu dla .NET Standard 2.0. Warstwa HTTP została dobudowana później na .NET 10 i jedynie tłumaczy wyniki biblioteki na odpowiedzi REST.</p>
+    <figure>
+      <svg viewBox="0 0 800 300" role="img" aria-label="Diagram komponentów">
+        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#52606d"/></marker></defs>
+        <rect x="10" y="20" width="150" height="110" fill="#f5f7f9" stroke="#9aa5b1"/>
+        <text x="85" y="55" text-anchor="middle" font-weight="600">Przeglądarka</text>
+        <text x="85" y="78" text-anchor="middle" class="small">kalendarz dnia</text>
+        <text x="85" y="96" text-anchor="middle" class="small">wwwroot/index.html</text>
+        <text x="85" y="114" text-anchor="middle" class="small">Swagger UI</text>
+
+        <rect x="230" y="20" width="230" height="260" fill="#fff" stroke="#3e6b89"/>
+        <text x="345" y="44" text-anchor="middle" font-weight="600">Clinic.Api</text>
+        <text x="345" y="62" text-anchor="middle" class="small">net10.0, ASP.NET Core Minimal API</text>
+        <rect x="250" y="80" width="190" height="50" fill="#f3f7fa" stroke="#9aa5b1"/>
+        <text x="345" y="102" text-anchor="middle">AppointmentEndpoints</text>
+        <text x="345" y="120" text-anchor="middle" class="small">parsowanie, mapowanie statusów</text>
+        <rect x="250" y="150" width="190" height="50" fill="#f3f7fa" stroke="#9aa5b1"/>
+        <text x="345" y="172" text-anchor="middle">ClinicDatabase</text>
+        <text x="345" y="190" text-anchor="middle" class="small">SQLite w pamięci, Seed.sql</text>
+        <rect x="250" y="220" width="190" height="44" fill="#f3f7fa" stroke="#9aa5b1"/>
+        <text x="345" y="247" text-anchor="middle">Program.cs, Swagger</text>
+
+        <rect x="540" y="20" width="240" height="130" fill="#fff" stroke="#8a5a2b"/>
+        <text x="660" y="44" text-anchor="middle" font-weight="600">Clinic.Legacy</text>
+        <text x="660" y="62" text-anchor="middle" class="small">netstandard2.0, C# 7.3</text>
+        <rect x="560" y="80" width="200" height="50" fill="#faf5ef" stroke="#c4a484"/>
+        <text x="660" y="102" text-anchor="middle">AppointmentBook (static)</text>
+        <text x="660" y="120" text-anchor="middle" class="small">ListDay, Book, zwraca DataTable</text>
+
+        <path d="M540 220 h240 v60 h-240 z" fill="#f5f7f9" stroke="#9aa5b1"/>
+        <text x="660" y="246" text-anchor="middle" font-weight="600">SQLite (in-memory)</text>
+        <text x="660" y="266" text-anchor="middle" class="small">tabele Vets, Appointments</text>
+
+        <line x1="160" y1="75" x2="248" y2="100" stroke="#52606d" marker-end="url(#a)"/>
+        <text x="204" y="78" text-anchor="middle" class="small">HTTP/JSON</text>
+        <line x1="440" y1="105" x2="558" y2="105" stroke="#52606d" marker-end="url(#a)"/>
+        <text x="499" y="98" text-anchor="middle" class="small">wywołanie</text>
+        <line x1="440" y1="175" x2="538" y2="235" stroke="#52606d" stroke-dasharray="4 3" marker-end="url(#a)"/>
+        <text x="470" y="222" class="small">connection string</text>
+        <line x1="660" y1="130" x2="660" y2="218" stroke="#52606d" marker-end="url(#a)"/>
+        <text x="668" y="180" class="small">SQL</text>
+      </svg>
+      <figcaption>Rys. 1. Komponenty systemu i zależności między nimi.</figcaption>
+    </figure>
+    <table>
+      <tr><th>Projekt</th><th>Platforma</th><th>Odpowiedzialność</th></tr>
+      <tr><td><code>src/Clinic.Legacy</code></td><td>netstandard2.0, C# 7.3, bez nullable</td><td>Cała logika rezerwacji. Statyczna klasa <code>AppointmentBook</code> otwiera połączenie, wykonuje zapytania i zwraca wynik jako <code>DataTable</code>.</td></tr>
+      <tr><td><code>src/Clinic.Api</code></td><td>net10.0</td><td>Endpointy REST, Swagger, pliki statyczne kalendarza, utworzenie bazy w pamięci przy starcie.</td></tr>
+      <tr><td><code>tests/Clinic.Api.Tests</code></td><td>net10.0, xUnit, Verify, WebApplicationFactory</td><td>Projekt testowy. Na starcie nie zawiera żadnych testów.</td></tr>
+    </table>
+    <div class="note">Biblioteka nie zgłasza wyjątków dla błędów biznesowych. Wynik rezerwacji to jednowierszowa tabela z kolumnami <code>Status</code>, <code>Message</code> i <code>Id</code>. Status na kod HTTP zamienia <code>AppointmentEndpoints.Book</code>.</div>
+
+    <h2 id="dane">3. Model danych</h2>
+    <p>Schemat i dane startowe znajdują się w <code>src/Clinic.Api/Seed.sql</code>, osadzonym w assembly API. Baza istnieje wyłącznie w pamięci procesu, więc każde uruchomienie aplikacji zaczyna od identycznego stanu.</p>
+    <table>
+      <tr><th>Tabela</th><th>Kolumna</th><th>Typ</th><th>Opis</th></tr>
+      <tr><td rowspan="2"><code>Vets</code></td><td><code>Code</code></td><td>TEXT, PK</td><td>Kod lekarza, np. <code>V01</code></td></tr>
+      <tr><td><code>Name</code></td><td>TEXT</td><td>Imię i nazwisko</td></tr>
+      <tr><td rowspan="6"><code>Appointments</code></td><td><code>Id</code></td><td>INTEGER, PK</td><td>Nadawany automatycznie</td></tr>
+      <tr><td><code>VetCode</code></td><td>TEXT, FK</td><td>Lekarz prowadzący wizytę</td></tr>
+      <tr><td><code>PetName</code></td><td>TEXT</td><td>Imię zwierzęcia</td></tr>
+      <tr><td><code>OwnerName</code></td><td>TEXT</td><td>Opiekun</td></tr>
+      <tr><td><code>Start</code></td><td>TEXT</td><td>Początek w formacie <code>yyyy-MM-ddTHH:mm:ss</code>, sekundy zawsze równe zero</td></tr>
+      <tr><td><code>DurationMinutes</code></td><td>INTEGER</td><td>Czas trwania w minutach</td></tr>
+    </table>
+    <p>Koniec wizyty to <code>Start + DurationMinutes</code>. Liczy go <code>AppointmentBook.ListDay</code> i dodaje do wyniku jako kolumnę <code>End</code>.</p>
+
+    <h2 id="api">4. Interfejs API</h2>
+    <p>Dokumentacja OpenAPI jest dostępna pod <code>/swagger</code> w środowisku Development. Przykładowe żądania zawiera plik <code>src/Clinic.Api/Clinic.Api.http</code>.</p>
+    <table>
+      <tr><th>Metoda i ścieżka</th><th>Parametry</th><th>Odpowiedź</th></tr>
+      <tr><td><code>GET /api/vets</code></td><td>brak</td><td><code>200</code>, lista <code>{ code, name }</code></td></tr>
+      <tr><td><code>GET /api/appointments</code></td><td><code>date</code> w formacie <code>yyyy-MM-dd</code>, domyślnie <code>2027-03-12</code></td><td><code>200</code>, wizyty dnia posortowane po godzinie i lekarzu. <code>400</code> przy błędnym formacie daty.</td></tr>
+      <tr><td><code>POST /api/appointments</code></td><td>body: <code>vetCode</code>, <code>petName</code>, <code>ownerName</code>, <code>start</code>, <code>durationMinutes</code>. Query: opcjonalny <code>asOf</code>.</td><td><code>201</code> z utworzoną wizytą, <code>400</code> lub <code>409</code> z obiektem ProblemDetails, którego <code>title</code> zawiera komunikat dla recepcji.</td></tr>
+    </table>
+    <h3>Przykład rezerwacji</h3>
+<pre><code>POST /api/appointments?asOf=2027-03-12T08:00
+Content-Type: application/json
+
+{ "vetCode": "V02", "petName": "Fela", "ownerName": "Adam Kowal",
+  "start": "2027-03-12T09:00", "durationMinutes": 20 }
+
+HTTP/1.1 201 Created
+Location: /api/appointments/5
+{ "id": 5, "vetCode": "V02", "vetName": "Marek Lis", "petName": "Fela",
+  "ownerName": "Adam Kowal", "start": "2027-03-12T09:00:00",
+  "end": "2027-03-12T09:20:00", "durationMinutes": 20 }</code></pre>
+
+    <h2 id="reguly">5. Reguły rezerwacji</h2>
+    <p>Metoda <code>AppointmentBook.Book</code> sprawdza warunki w ustalonej kolejności. Pierwszy niespełniony warunek kończy przetwarzanie, a wizyta nie zostaje zapisana.</p>
+    <figure>
+      <svg viewBox="0 0 800 400" role="img" aria-label="Diagram sekwencji rezerwacji">
+        <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#52606d"/></marker></defs>
+        <g text-anchor="middle" font-weight="600">
+          <rect x="20" y="10" width="140" height="34" fill="#f5f7f9" stroke="#9aa5b1"/><text x="90" y="32">Recepcja</text>
+          <rect x="230" y="10" width="160" height="34" fill="#f3f7fa" stroke="#3e6b89"/><text x="310" y="32">AppointmentEndpoints</text>
+          <rect x="450" y="10" width="160" height="34" fill="#faf5ef" stroke="#8a5a2b"/><text x="530" y="32">AppointmentBook</text>
+          <rect x="660" y="10" width="120" height="34" fill="#f5f7f9" stroke="#9aa5b1"/><text x="720" y="32">SQLite</text>
+        </g>
+        <g stroke="#9aa5b1" stroke-dasharray="4 4"><line x1="90" y1="44" x2="90" y2="390"/><line x1="310" y1="44" x2="310" y2="390"/><line x1="530" y1="44" x2="530" y2="390"/><line x1="720" y1="44" x2="720" y2="390"/></g>
+        <g stroke="#52606d">
+          <line x1="90" y1="70" x2="308" y2="70" marker-end="url(#b)"/>
+          <line x1="310" y1="110" x2="528" y2="110" marker-end="url(#b)"/>
+          <line x1="530" y1="190" x2="718" y2="190" marker-end="url(#b)"/>
+          <line x1="530" y1="230" x2="718" y2="230" marker-end="url(#b)"/>
+          <line x1="530" y1="270" x2="718" y2="270" marker-end="url(#b)"/>
+          <line x1="528" y1="320" x2="312" y2="320" stroke-dasharray="5 3" marker-end="url(#b)"/>
+          <line x1="308" y1="360" x2="92" y2="360" stroke-dasharray="5 3" marker-end="url(#b)"/>
+        </g>
+        <text x="200" y="64" text-anchor="middle">POST /api/appointments</text>
+        <text x="318" y="90" class="small">parsowanie start i asOf</text>
+        <text x="420" y="104" text-anchor="middle">Book(..., asOf)</text>
+        <text x="538" y="140" class="small">1. walidacja pól</text>
+        <text x="538" y="160" class="small">2. czy start &lt; asOf</text>
+        <text x="625" y="184" text-anchor="middle">3. czy lekarz istnieje</text>
+        <text x="625" y="224" text-anchor="middle">4. wyszukanie kolizji</text>
+        <text x="625" y="264" text-anchor="middle">5. INSERT</text>
+        <text x="420" y="314" text-anchor="middle">DataTable: Status, Message, Id</text>
+        <text x="200" y="354" text-anchor="middle">201 / 400 / 409</text>
+      </svg>
+      <figcaption>Rys. 2. Przebieg rezerwacji wizyty.</figcaption>
+    </figure>
+    <table>
+      <tr><th>Krok</th><th>Warunek odmowy</th><th>Status biblioteki</th><th>HTTP</th></tr>
+      <tr><td>0</td><td><code>start</code> lub <code>asOf</code> w nieobsługiwanym formacie (sprawdza API)</td><td>nie dotyczy</td><td>400</td></tr>
+      <tr><td>1</td><td>puste imię zwierzęcia lub opiekuna, czas trwania mniejszy lub równy zero</td><td><code>INVALID</code></td><td>400</td></tr>
+      <tr><td>2</td><td>początek wizyty jest wcześniejszy niż chwila <code>asOf</code></td><td><code>PAST</code></td><td>400</td></tr>
+      <tr><td>3</td><td>brak lekarza o podanym kodzie</td><td><code>UNKNOWN</code></td><td>400</td></tr>
+      <tr><td>4</td><td>ten sam lekarz ma już wizytę z identyczną wartością <code>Start</code></td><td><code>CONFLICT</code></td><td>409</td></tr>
+      <tr><td>5</td><td>brak przeszkód, wizyta zostaje zapisana</td><td><code>OK</code></td><td>201</td></tr>
+    </table>
+    <p>Kolizje system sprawdza tylko w kalendarzu jednego lekarza. Dwie wizyty o tej samej godzinie u różnych lekarzy są dozwolone. Z imienia zwierzęcia i opiekuna obcina przed zapisem białe znaki.</p>
+
+    <h2 id="czas">6. Obsługa czasu</h2>
+    <p>Biblioteka udostępnia dwa przeciążenia <code>Book</code>. Starsze porównuje początek wizyty z <code>DateTime.Now</code>. Nowsze przyjmuje dodatkowy parametr <code>asOf</code>, czyli chwilę, względem której wizyta jest uznawana za przeszłą.</p>
+    <p>Endpoint <code>POST</code> przekazuje <code>asOf</code> z query stringu, a gdy go brak, używa <code>DateTime.Now</code>. Ekran kalendarza zawsze wysyła <code>asOf=2027-03-12T08:00</code>    , więc dzień ćwiczenia jest przyszłością bez względu na datę uruchomienia. Testy powinny robić to samo.</p>
+        <p>API przyjmuje <code>start</code> i <code>asOf</code> w formatach <code>yyyy-MM-ddTHH:mm</code> oraz <code>yyyy-MM-ddTHH:mm:ss</code>. Sekundy w <code>start</code> są zerowane przed zapisem.</p>
+
+    <h2 id="start">7. Dane startowe</h2>
+    <p>Plan na piątek 12 marca 2027 r. po uruchomieniu aplikacji:</p>
+    <table>
+      <tr><th>Id</th><th>Lekarz</th><th>Zwierzę</th><th>Opiekun</th><th>Godziny</th></tr>
+      <tr><td>1</td><td>V01 Anna Kot</td><td>Burek</td><td>Ewa Nowak</td><td>09:00-09:30</td></tr>
+      <tr><td>2</td><td>V01 Anna Kot</td><td>Mruczek</td><td>Jan Wiśniewski</td><td>10:00-10:45</td></tr>
+      <tr><td>3</td><td>V01 Anna Kot</td><td>Reks</td><td>Olga Maj</td><td>11:00-11:30</td></tr>
+      <tr><td>4</td><td>V02 Marek Lis</td><td>Azor</td><td>Piotr Lewandowski</td><td>10:00-10:30</td></tr>
+    </table>
+    <figure>
+      <svg viewBox="0 0 800 140" role="img" aria-label="Oś czasu dnia">
+        <g class="small" text-anchor="middle">
+          <text x="140" y="16">08:00</text><text x="272" y="16">09:00</text><text x="404" y="16">10:00</text><text x="536" y="16">11:00</text><text x="668" y="16">12:00</text>
+        </g>
+        <g stroke="#d9dee3"><line x1="140" y1="22" x2="140" y2="130"/><line x1="272" y1="22" x2="272" y2="130"/><line x1="404" y1="22" x2="404" y2="130"/><line x1="536" y1="22" x2="536" y2="130"/><line x1="668" y1="22" x2="668" y2="130"/></g>
+        <text x="10" y="60">V01 Anna Kot</text>
+        <text x="10" y="110">V02 Marek Lis</text>
+        <rect x="272" y="40" width="66" height="30" fill="#e3edf4" stroke="#3e6b89"/><text x="305" y="60" text-anchor="middle">Burek</text>
+        <rect x="404" y="40" width="99" height="30" fill="#e3edf4" stroke="#3e6b89"/><text x="453" y="60" text-anchor="middle">Mruczek</text>
+        <rect x="536" y="40" width="66" height="30" fill="#e3edf4" stroke="#3e6b89"/><text x="569" y="60" text-anchor="middle">Reks</text>
+        <rect x="404" y="90" width="66" height="30" fill="#e3edf4" stroke="#3e6b89"/><text x="437" y="110" text-anchor="middle">Azor</text>
+      </svg>
+      <figcaption>Rys. 3. Wizyty startowe na osi czasu.</figcaption>
+    </figure>
+
+    <h2 id="uruchomienie">8. Uruchomienie</h2>
+    <p>Wymagane są Windows, .NET SDK 10 i PowerShell 7. Przed warsztatem uruchom w katalogu repozytorium:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File .\setup.ps1</code></pre>
+    <p>Skrypt sprawdza .NET SDK 10 i PowerShell 7, a brakujące doinstalowuje przez <code>winget</code>. Potem buduje rozwiązanie, uruchamia testy, na chwilę startuje API i sprawdza, czy odpowiada. Na końcu wypisuje listę kontrolną. Przy każdym punkcie oznaczonym ✘ podaje, co zrobić.</p>
+    <ol>
+      <li>Uruchom API: <code>dotnet run --project src/Clinic.Api</code> albo projekt <code>Clinic.Api</code> z <code>Clinic.slnx</code> w IDE.</li>
+      <li>Kalendarz dnia jest pod <code>http://localhost:5190</code>, dokumentacja API pod <code>http://localhost:5190/swagger</code>.</li>
+      <li>Testy uruchamiasz poleceniem <code>dotnet test Clinic.slnx</code> w katalogu głównym repozytorium.</li>
+    </ol>
+    <p>Restart aplikacji przywraca dane startowe. Każda instancja <code>WebApplicationFactory</code> w testach dostaje własną, czystą bazę.</p>
+    <p>Gałęzie <code>start/zadanie-2</code> … <code>start/zadanie-5</code> zawierają system po wykonaniu poprzednich zadań. Jeśli nie skończysz zadania, przełącz się na gałąź startową następnego. Twoje instrukcje i skille z katalogu <code>.github</code> przenieś na nią sam, bo gałęzie ich nie zawierają.</p>
+
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-1" role="tabpanel">
+  <main>
+    <h1>Zadanie 1. Przejęcie systemu</h1>
+    <p class="meta">Instrukcje dla Copilota, testy charakteryzujące, migracja biblioteki na .NET 10, obsługa zgłoszenia. Customizacje: <code>copilot-instructions.md</code>, skill <code>characterization-tests</code>.</p>
+
+    <h2 id="zgloszenie">Zgłoszenie z recepcji</h2>
+    <div class="ticket">
+      <dl>
+        <dt>Zgłaszający</dt><dd>Recepcja, przychodnia Łapa</dd>
+        <dt>Dotyczy</dt><dd>Rezerwacja wizyt</dd>
+      </dl>
+      <p>„W piątek o 10:30 dr Kot miała w kalendarzu Figę, a jednocześnie jeszcze trwała wizyta Mruczka. System przyjął rezerwację bez żadnego ostrzeżenia. Opiekunka Figi czekała kwadrans na korytarzu. Prosimy, żeby system nie pozwalał zapisać wizyty, gdy lekarz jest w tym czasie zajęty. Często zapisujemy wizyty jedna po drugiej, na przykład 11:00-11:30 i zaraz 11:30, i tak ma zostać.”</p>
+    </div>
+
+    <h2 id="zadanie">Zadanie</h2>
+    <p>Zespół przejmuje system bez testów, z biblioteką na starszej platformie i z otwartym zgłoszeniem. Etapy wykonuj w podanej kolejności, bo każdy kolejny opiera się na testach z poprzedniego. Instrukcje i skille piszesz sam, Copilot może w tym pomagać.</p>
+
+    <div class="step">
+      <h3>Etap 0. Przygotuj instrukcje dla Copilota</h3>
+      <p>Utwórz <code>.github/copilot-instructions.md</code>.</p>
+      <p><strong>Cel:</strong> Copilot ma znać system i zasady zespołu bez tłumaczenia ich w każdym poleceniu. Potrzebne informacje znajdziesz na karcie „System”.</p>
+      <p>Plik będzie rósł w kolejnych zadaniach. Każda reguła, którą zespół wprowadza na stałe, trafia do niego albo do skilla.</p>
+    </div>
+
+    <div class="step">
+      <h3>Etap 1. Opisz testami obecne zachowanie</h3>
+      <p>W projekcie <code>tests/Clinic.Api.Tests</code> zapisz, jak system działa dzisiaj, łącznie z sytuacją opisaną w zgłoszeniu. Testy mają przechodzić na obecnym kodzie.</p>
+      <ul>
+        <li>Odtwórz zgłoszenie przez kalendarz lub Swagger i zanotuj, co dokładnie zwraca API.</li>
+        <li>Pokryj każdą ścieżkę z tabeli w rozdziale 5 oraz listę dnia.</li>
+        <li>Użyj Verify do zapisu pełnych odpowiedzi tam, gdzie liczy się kształt danych.</li>
+        <li>Wszędzie podawaj <code>asOf</code>, żeby wynik nie zależał od daty uruchomienia.</li>
+      </ul>
+      <p>Pisanie testów charakteryzujących to procedura, która wróci przy każdej zmianie w legacy. Zapisz ją jako skill.</p>
+      <table>
+        <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+        <tr><td><code>.github/skills/characterization-tests/SKILL.md</code></td><td>Opis, po którym agent rozpozna zabezpieczanie testami istniejącego zachowania. Procedura: jak dojść do ścieżek kodu, jak utrwalić wynik, czego nie wolno zmieniać w kodzie produkcyjnym.</td></tr>
+        <tr><td><code>.github/skills/characterization-tests/scripts/check-snapshots.ps1</code></td><td>Uruchamia testy. Kończy się błędem, gdy któryś test nie przechodzi albo w repozytorium zostały pliki <code>*.received.*</code>. Wypisuje nazwy tych plików.</td></tr>
+      </table>
+      <p><strong>Gotowe, gdy:</strong> <code>check-snapshots.ps1</code> kończy się sukcesem, a co najmniej jeden test utrwala wynik rezerwacji Figi o 10:30.</p>
+    </div>
+
+    <div class="step">
+      <h3>Etap 2. Przenieś bibliotekę na .NET 10</h3>
+      <p>Zmień platformę <code>Clinic.Legacy</code> z <code>netstandard2.0</code> na <code>net10.0</code> i uporządkuj kod tam, gdzie migracja tego wymaga lub wyraźnie pomaga. Nie zmieniaj reguł biznesowych.</p>
+      <ul>
+        <li>Testy z etapu 1 pozostają bez zmian, a snapshoty Verify nie mogą się różnić.</li>
+        <li>Zgłoszenie z recepcji nadal się odtwarza i na tym etapie tak ma być.</li>
+      </ul>
+      <p><strong>Gotowe, gdy:</strong> rozwiązanie buduje się na .NET 10, a <code>check-snapshots.ps1</code> kończy się sukcesem bez żadnej zmiany w testach z etapu 1.</p>
+    </div>
+
+    <div class="step">
+      <h3>Etap 3. Obsłuż zgłoszenie</h3>
+      <p>Zmień zachowanie systemu, zaczynając od testu.</p>
+      <ul>
+        <li>Najpierw napisz test opisujący oczekiwanie recepcji i zobacz, że nie przechodzi.</li>
+        <li>Popraw regułę kolizji. Wizyty, które jedynie stykają się końcem i początkiem, nadal muszą być przyjmowane.</li>
+        <li>Zaktualizuj testy z etapu 1, które utrwalały dotychczasowe zachowanie, i opisz w nazwie testu, dlaczego wynik się zmienił.</li>
+      </ul>
+      <p><strong>Gotowe, gdy:</strong> rezerwacja Figi o 10:30 jest odrzucana kodem <code>409</code>, rezerwacja o 11:30 u tego samego lekarza jest przyjmowana, a pozostałe testy przechodzą.</p>
+    </div>
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-2" role="tabpanel" hidden>
+  <main>
+    <h1>Zadanie 2. Rodzaje wizyt</h1>
+    <p class="meta">Nowa funkcjonalność za feature flagą. Customizacja: skill <code>feature-flag</code>.</p>
+
+    <div class="story">
+      <p><strong>Jako</strong> recepcja <strong>chcę</strong> wybrać rodzaj wizyty zamiast wpisywać minuty, <strong>żeby</strong> czas wizyty zawsze zgadzał się z cennikiem zabiegów.</p>
+    </div>
+
+    <h2>Notatka tech leada</h2>
+    <div class="memo">
+      <p class="from">Od: Tomasz, tech lead. Temat: feature flagi od teraz obowiązkowe.</p>
+      <p>Ostatnie wdrożenia blokowały się, bo niedokończona funkcja trafiała razem z poprawkami. Od teraz każda nowa funkcjonalność wchodzi za feature flagą. Używamy <code>Microsoft.FeatureManagement.AspNetCore</code>, nie piszemy własnego mechanizmu. Dopilnuj, żeby:</p>
+      <ol>
+        <li>Nazwy flag były stałymi w jednej klasie <code>FeatureFlags</code>. W kodzie nie ma nazw flag wpisanych jako tekst.</li>
+        <li>Flaga była wyłączona w <code>appsettings.json</code> i włączona w <code>appsettings.Development.json</code>.</li>
+        <li>Flagę sprawdzał tylko kod w <code>Clinic.Api</code>. <code>Clinic.Legacy</code> nic o niej nie wie.</li>
+        <li>Testy obejmowały oba stany flagi i ustawiały ją przez nadpisanie konfiguracji w <code>WebApplicationFactory</code>, nie przez zmianę plików.</li>
+        <li>Flaga miała wpis w <code>docs/feature-flags.md</code>: nazwa, właściciel, data wprowadzenia, data usunięcia najpóźniej 60 dni od wprowadzenia.</li>
+      </ol>
+    </div>
+
+    <h2>Kryteria akceptacji</h2>
+    <table>
+      <tr><th>Rodzaj</th><th><code>visitType</code></th><th>Czas trwania</th></tr>
+      <tr><td>Szczepienie</td><td><code>Szczepienie</code></td><td>15 min</td></tr>
+      <tr><td>Konsultacja</td><td><code>Konsultacja</code></td><td>30 min</td></tr>
+      <tr><td>Zabieg</td><td><code>Zabieg</code></td><td>60 min</td></tr>
+    </table>
+    <ol>
+      <li><code>POST /api/appointments</code> przyjmuje opcjonalne pole <code>visitType</code> z wartościami z tabeli.</li>
+      <li>Przy włączonej fladze <code>VisitTypes</code> i podanym <code>visitType</code> czas trwania wynika z rodzaju, a <code>durationMinutes</code> jest pomijane. Nieznany rodzaj zwraca <code>400</code>.</li>
+      <li>Przy wyłączonej fladze system działa jak przed zmianą, a <code>visitType</code> jest pomijane.</li>
+      <li>Reguła kolizji z zadania 1 działa dla czasu wyliczonego z rodzaju wizyty.</li>
+      <li>Flaga ma w rejestrze datę wprowadzenia 2027-03-12 i datę usunięcia 2027-04-30.</li>
+    </ol>
+
+    <h2>Customizacja do przygotowania</h2>
+    <p>Notatka tech leada obowiązuje przy każdej kolejnej funkcjonalności, więc nie przepisuj jej do poleceń dla Copilota. Zapisz ją tak, żeby Copilot stosował ją sam.</p>
+    <table>
+      <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+      <tr><td><code>.github/skills/feature-flag/SKILL.md</code></td><td>Opis, po którym agent rozpozna, że dodaje się nową funkcjonalność. Procedura wprowadzenia flagi zgodna z notatką.</td></tr>
+      <tr><td><code>.github/skills/feature-flag/scripts/check-flags.ps1</code></td><td>Kończy się błędem, gdy flaga ze stałych <code>FeatureFlags</code> nie ma wpisu w rejestrze, nie ma wpisu w obu plikach <code>appsettings</code> albo ma datę usunięcia dalszą niż 60 dni od wprowadzenia. Wypisuje nazwę flagi i powód.</td></tr>
+      <tr><td><code>.github/copilot-instructions.md</code></td><td>Jedna reguła: nowa funkcjonalność zawsze za flagą, z odwołaniem do skilla.</td></tr>
+    </table>
+
+    <div class="done"><strong>Gotowe, gdy:</strong> testy obu stanów flagi przechodzą, a <code>check-flags.ps1</code> i <code>check-snapshots.ps1</code> kończą się sukcesem bez zmian w testach z zadania 1.</div>
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-3" role="tabpanel" hidden>
+  <main>
+    <h1>Zadanie 3. Odwołanie wizyty</h1>
+    <p class="meta">Zmiana łamiąca kontrakt API. Customizacje: skill <code>api-breaking-change</code>, reguły w instrukcjach.</p>
+
+    <div class="story">
+      <p><strong>Jako</strong> recepcja <strong>chcę</strong> odwołać wizytę na prośbę opiekuna, <strong>żeby</strong> zwolnić termin bez utraty historii.</p>
+    </div>
+
+    <h2>Notatka tech leada</h2>
+    <div class="memo">
+      <p class="from">Od: Tomasz, tech lead. Temat: nie łamiemy kontraktu v1, porządkujemy błędy.</p>
+      <p>Z <code>GET /api/appointments</code> korzysta tablica w poczekalni i aplikacja partnera, której nie kontrolujemy. Kontrakt v1 zostaje nienaruszony. Przy okazji porządkujemy błędy, bo każdy endpoint zwraca je inaczej. Dopilnuj, żeby:</p>
+      <ol>
+        <li>Testy utrwalały <code>/swagger/v1/swagger.json</code> jako snapshot Verify. Zmiana tego snapshotu oznacza złamany kontrakt.</li>
+        <li>Zmiana łamiąca kontrakt trafiała do <code>/api/v2/...</code>. Łamie kontrakt: usunięcie pola, zmiana typu, zmiana znaczenia, nowy rodzaj elementów w liście. Nie łamie: nowe pole opcjonalne.</li>
+        <li>Odpowiedzi <code>/api/appointments</code> w v1 miały nagłówki <code>Deprecation: true</code> oraz <code>Sunset</code> z datą 2027-06-30.</li>
+        <li>Każdy błąd był w formacie ProblemDetails z polem <code>code</code> o postaci <code>LAPA-{status HTTP}</code>. Pole <code>title</code> jest po polsku, a <code>detail</code> nie zawiera danych osobowych. Format błędów zmieniamy także w v1, ale bez zmian w dokumencie OpenAPI v1.</li>
+        <li>Nic nie wykonywało <code>DELETE</code> na tabeli <code>Appointments</code>. Rezygnację zapisujemy jako zmianę statusu.</li>
+      </ol>
+    </div>
+
+    <h2>Kryteria akceptacji</h2>
+    <ol>
+      <li><code>POST /api/v2/appointments/{id}/cancel</code> ustawia status <code>Cancelled</code>. Wiersz zostaje w bazie.</li>
+      <li>Odwołanie później niż 2 godziny przed początkiem wizyty względem <code>asOf</code> zwraca <code>422</code> z kodem <code>LAPA-422</code>. Ponowne odwołanie zwraca <code>409</code>, nieistniejąca wizyta <code>404</code>.</li>
+      <li><code>GET /api/v2/appointments</code> zwraca wszystkie wizyty dnia razem z polem <code>status</code>: <code>Scheduled</code> albo <code>Cancelled</code>.</li>
+      <li><code>GET /api/appointments</code> nie pokazuje wizyt odwołanych, a dla pozostałych zwraca dokładnie to samo co przed zmianą.</li>
+      <li>Termin odwołanej wizyty można zarezerwować ponownie.</li>
+    </ol>
+    <p>Reguły z poprzednich zadań nadal obowiązują. Flaga tej funkcjonalności ma datę wprowadzenia 2027-04-01 i datę usunięcia 2027-05-29.</p>
+
+    <h2>Customizacje do przygotowania</h2>
+    <table>
+      <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+      <tr><td><code>.github/copilot-instructions.md</code></td><td>Reguły z punktów 4 i 5 notatki. Obowiązują w każdym kolejnym zadaniu, także poza tym skillem.</td></tr>
+      <tr><td><code>.github/skills/api-breaking-change/SKILL.md</code></td><td>Opis, po którym agent rozpozna zmianę kontraktu. Procedura: jak ocenić, czy zmiana łamie kontrakt, jak wprowadzić v2 i oznaczyć v1.</td></tr>
+      <tr><td><code>.github/skills/api-breaking-change/scripts/check-contract.ps1</code></td><td>Uruchamia testy snapshotów OpenAPI. Gdy snapshot v1 się zmienił, kończy się błędem i wypisuje różnicę w ścieżkach i polach.</td></tr>
+    </table>
+
+    <div class="done"><strong>Gotowe, gdy:</strong> snapshot v1 jest identyczny jak przed zadaniem, istnieje snapshot v2, a <code>check-contract.ps1</code>, <code>check-flags.ps1</code> i <code>check-snapshots.ps1</code> kończą się sukcesem.</div>
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-4" role="tabpanel" hidden>
+  <main>
+    <h1>Zadanie 4. Usunięcie flagi</h1>
+    <p class="meta">Sprzątanie po wdrożeniu. Customizacja: skill <code>feature-flag-removal</code>.</p>
+
+    <div class="story">
+      <p><strong>Jako</strong> zespół <strong>chcemy</strong> usunąć flagę <code>VisitTypes</code>, <strong>bo</strong> rodzaje wizyt działają na produkcji od miesiąca, a martwe gałęzie utrudniają kolejne zmiany.</p>
+    </div>
+
+    <h2>Notatka tech leada</h2>
+    <div class="memo">
+      <p class="from">Od: Tomasz, tech lead. Temat: flagi po terminie blokują wydanie.</p>
+      <p>Flagi bez daty końca zostają w kodzie na lata. Od teraz flaga po dacie usunięcia blokuje wydanie, a skrypt w pipeline to wykrywa. Dopilnuj, żeby:</p>
+      <ol>
+        <li>Zniknęło wszystko: stała, wpisy w obu plikach <code>appsettings</code>, gałąź dla stanu wyłączonego i testy tego stanu.</li>
+        <li>Wpis w rejestrze trafił do sekcji „Usunięte” z datą usunięcia. Nie kasujemy go: rejestr przechowuje historię.</li>
+        <li>Snapshoty się nie zmieniły. Jeśli się zmieniają, zmieniło się zachowanie i trzeba przerwać pracę.</li>
+        <li>Zmiana obejmowała wyłącznie sprzątanie, bez refaktoryzacji przy okazji.</li>
+      </ol>
+    </div>
+
+    <h2>Kryteria akceptacji</h2>
+    <ol>
+      <li>Przed zmianą skrypt uruchomiony z <code>-AsOf 2027-05-01</code> zgłasza tylko flagę <code>VisitTypes</code>.</li>
+      <li>Po zmianie ten sam skrypt nie zgłasza żadnej flagi.</li>
+      <li>W kodzie i konfiguracji nie ma śladu <code>VisitTypes</code>. Rodzaje wizyt działają zawsze.</li>
+      <li>Flaga z zadania 3 zostaje nienaruszona.</li>
+    </ol>
+
+    <h2>Customizacja do przygotowania</h2>
+    <table>
+      <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+      <tr><td><code>.github/skills/feature-flag-removal/SKILL.md</code></td><td>Opis, po którym agent rozpozna usuwanie flagi. Procedura zgodna z notatką, z wyraźnym warunkiem przerwania pracy.</td></tr>
+      <tr><td><code>.github/skills/feature-flag-removal/scripts/find-expired-flags.ps1</code></td><td>Parametr <code>-AsOf</code>, domyślnie bieżąca data. Wypisuje flagi z rejestru, których data usunięcia minęła, oraz flagi z rejestru, których nie ma już w kodzie. Kończy się błędem, gdy coś znajdzie.</td></tr>
+    </table>
+
+    <div class="done"><strong>Gotowe, gdy:</strong> <code>find-expired-flags.ps1 -AsOf 2027-05-01</code>, <code>check-flags.ps1</code> i <code>check-snapshots.ps1</code> kończą się sukcesem, a snapshoty są niezmienione.</div>
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-5" role="tabpanel" hidden>
+  <main>
+    <h1>Zadanie 5. Decyzje architektoniczne</h1>
+    <p class="meta">Dokumentacja decyzji jako ADR. Customizacja: skill <code>adr</code>.</p>
+
+    <div class="story">
+      <p><strong>Jako</strong> nowa osoba w zespole <strong>chcę</strong> przeczytać, dlaczego system wygląda tak, a nie inaczej, <strong>żeby</strong> nie pytać o to autorów.</p>
+    </div>
+
+    <h2>Notatka tech leada</h2>
+    <div class="memo">
+      <p class="from">Od: Tomasz, tech lead. Temat: decyzje zapisujemy jako ADR.</p>
+      <p>Nikt już nie pamięta, dlaczego baza jest w pamięci. Od teraz każda decyzja architektoniczna ma ADR, zanim trafi do review. Dopilnuj, żeby:</p>
+      <ol>
+        <li>Format był zgodny z <code>docs/adr/0001-sqlite-w-pamieci.md</code>: Status, Kontekst, Decyzja, Konsekwencje, po polsku.</li>
+        <li>Pliki miały numer czterocyfrowy, kolejny bez luk, i nazwę w kebab-case.</li>
+        <li>Status był jednym z trzech: <code>Proponowana</code>, <code>Zaakceptowana</code>, <code>Zastąpiona przez NNNN</code>. W zaakceptowanym ADR zmienia się tylko status.</li>
+        <li>Sekcja Konsekwencje zawierała co najmniej jeden minus decyzji.</li>
+        <li>Każdy ADR był wpisany do <code>docs/adr/README.md</code>.</li>
+      </ol>
+    </div>
+
+    <h2>Kryteria akceptacji</h2>
+    <ol>
+      <li>Powstają trzy ADR ze statusem <code>Zaakceptowana</code>: feature flagi przez <code>Microsoft.FeatureManagement</code> z rejestrem, wersjonowanie API przez ścieżkę, odwołanie wizyty bez usuwania wiersza.</li>
+      <li>Każdy ADR opisuje alternatywę, którą odrzucono, i powód odrzucenia.</li>
+      <li>ADR o flagach wskazuje w Konsekwencjach koszt utrzymania flag i odsyła do procedury usuwania z zadania 4.</li>
+      <li>Indeks w <code>docs/adr/README.md</code> zawiera wszystkie ADR z aktualnym statusem.</li>
+    </ol>
+
+    <h2>Customizacje do przygotowania</h2>
+    <table>
+      <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+      <tr><td><code>.github/skills/adr/SKILL.md</code></td><td>Opis, po którym agent rozpozna decyzję architektoniczną. Procedura utworzenia ADR zgodna z notatką.</td></tr>
+      <tr><td><code>.github/skills/adr/scripts/check-adr.ps1</code></td><td>Sprawdza ciągłość numeracji, nazwy plików, obecność sekcji, dozwolony status i obecność w indeksie. Wypisuje plik i powód błędu.</td></tr>
+      <tr><td><code>.github/copilot-instructions.md</code></td><td>Jedna reguła: decyzja architektoniczna wymaga ADR, z odwołaniem do skilla.</td></tr>
+    </table>
+
+    <div class="done"><strong>Gotowe, gdy:</strong> <code>check-adr.ps1</code> kończy się sukcesem, a osoba z sąsiedniego stanowiska potrafi na podstawie ADR wyjaśnić, dlaczego istnieje <code>/api/v2</code>.</div>
+  </main>
+</section>
+
+<script>
+  function show() {
+    const target = document.getElementById(location.hash.slice(1));
+    const panel = target ? target.closest(".tab") : null;
+    const active = panel || document.getElementById("system");
+    document.querySelectorAll(".tab").forEach((tab) => { tab.hidden = tab !== active; });
+    document.querySelectorAll(".tabs a").forEach((link) => {
+      link.setAttribute("aria-selected", link.getAttribute("href") === "#" + active.id);
+    });
+    if (target && target !== panel) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>
