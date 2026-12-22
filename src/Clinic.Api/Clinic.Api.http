@@ -29,7 +29,7 @@ Content-Type: application/json
   "durationMinutes": 20
 }
 
-### Rodzaj wizyty (flaga VisitTypes)
+### Rodzaj wizyty
 POST {{host}}/api/appointments?asOf={{asOf}}
 Content-Type: application/json
 

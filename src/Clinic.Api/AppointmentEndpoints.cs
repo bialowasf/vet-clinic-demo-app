@@ -81,8 +81,7 @@ internal static class AppointmentEndpoints
         return DateTime.ParseExact((string)command.ExecuteScalar()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
-    internal static async Task<IResult> Book(ClinicDatabase database, IFeatureManager features, BookingRequest request,
-        string? asOf)
+    internal static IResult Book(ClinicDatabase database, BookingRequest request, string? asOf)
     {
         if (!TryTimestamp(request.Start, out var start))
             return InvalidDate();
@@ -91,7 +90,7 @@ internal static class AppointmentEndpoints
             return InvalidDate();
 
         var duration = request.DurationMinutes;
-        if (request.VisitType is not null && await features.IsEnabledAsync(FeatureFlags.VisitTypes))
+        if (request.VisitType is not null)
         {
             if (!VisitTypeDurations.TryGetValue(request.VisitType, out duration))
                 return Results.ValidationProblem(new Dictionary<string, string[]>

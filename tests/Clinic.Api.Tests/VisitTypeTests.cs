@@ -10,9 +10,9 @@ public class VisitTypeTests
     [InlineData("Szczepienie", "2027-03-12T12:15:00")]
     [InlineData("Konsultacja", "2027-03-12T12:30:00")]
     [InlineData("Zabieg", "2027-03-12T13:00:00")]
-    public async Task Flag_on_duration_comes_from_visit_type(string visitType, string expectedEnd)
+    public async Task Duration_comes_from_visit_type(string visitType, string expectedEnd)
     {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, true);
+        await using var clinic = new ClinicClient();
 
         var response = await clinic.Book("V01", "2027-03-12T12:00", 999, visitType: visitType);
 
@@ -21,9 +21,9 @@ public class VisitTypeTests
     }
 
     [Fact]
-    public async Task Flag_on_unknown_visit_type_returns_400()
+    public async Task Unknown_visit_type_returns_400()
     {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, true);
+        await using var clinic = new ClinicClient();
 
         var response = await clinic.Book("V01", "2027-03-12T12:00", 30, visitType: "Strzyżenie");
 
@@ -31,9 +31,9 @@ public class VisitTypeTests
     }
 
     [Fact]
-    public async Task Flag_on_collision_uses_duration_of_visit_type()
+    public async Task Collision_uses_duration_of_visit_type()
     {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, true);
+        await using var clinic = new ClinicClient();
 
         var response = await clinic.Book("V01", "2027-03-12T10:30", 15, visitType: "Zabieg");
 
@@ -41,34 +41,13 @@ public class VisitTypeTests
     }
 
     [Fact]
-    public async Task Flag_on_without_visit_type_uses_minutes()
+    public async Task Without_visit_type_uses_minutes()
     {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, true);
+        await using var clinic = new ClinicClient();
 
         var response = await clinic.Book("V01", "2027-03-12T12:00", 20);
 
         Assert.Equal("2027-03-12T12:20:00", await End(response));
-    }
-
-    [Fact]
-    public async Task Flag_off_visit_type_is_ignored()
-    {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, false);
-
-        var response = await clinic.Book("V01", "2027-03-12T12:00", 20, visitType: "Zabieg");
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("2027-03-12T12:20:00", await End(response));
-    }
-
-    [Fact]
-    public async Task Flag_off_unknown_visit_type_is_ignored()
-    {
-        await using var clinic = ClinicClient.WithFeature(FeatureFlags.VisitTypes, false);
-
-        var response = await clinic.Book("V01", "2027-03-12T12:00", 20, visitType: "Strzyżenie");
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     private static async Task<string?> End(HttpResponseMessage response) =>
