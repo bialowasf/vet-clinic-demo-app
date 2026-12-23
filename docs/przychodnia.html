@@ -55,8 +55,9 @@
   <a href="#zadanie-1" role="tab">1. Przejęcie systemu</a>
   <a href="#zadanie-2" role="tab">2. Rodzaje wizyt</a>
   <a href="#zadanie-3" role="tab">3. Odwołanie wizyty</a>
-  <a href="#zadanie-4" role="tab">4. Usunięcie flagi</a>
-  <a href="#zadanie-5" role="tab">5. Decyzje architektoniczne</a>
+  <a href="#zadanie-4" role="tab">4. Analiza i wydajność</a>
+  <a href="#zadanie-5" role="tab">5. Usunięcie flagi</a>
+  <a href="#zadanie-6" role="tab">6. Decyzje architektoniczne</a>
 </div>
 
 <section class="tab page" id="system" role="tabpanel">
@@ -428,7 +429,48 @@ Location: /api/appointments/5
 
 <section class="tab page single" id="zadanie-4" role="tabpanel" hidden>
   <main>
-    <h1>Zadanie 4. Usunięcie flagi</h1>
+    <h1>Zadanie 4. Analiza kodu i wydajność planu dnia</h1>
+    <p class="meta">Statyczna analiza C# i optymalizacja zapytania dnia. Customizacja: custom agent <code>clinic-reviewer</code>.</p>
+
+    <div class="story">
+      <p><strong>Jako</strong> recepcja <strong>chcę</strong>, żeby kalendarz dnia otwierał się od razu, <strong>żeby</strong> nie czekać przy kolejce opiekunów.</p>
+    </div>
+
+    <h2>Notatka tech leada</h2>
+    <div class="memo">
+      <p class="from">Od: Tomasz, tech lead. Temat: jakość kodu i plan dnia.</p>
+      <p>Po wczytaniu historii wizyt z kilku lat plan dnia przestał być szybki. Przy okazji chcę, żeby build pilnował podstawowych reguł, zamiast liczyć na to, że ktoś je zauważy w review. Dopilnuj, żeby:</p>
+      <ol>
+        <li>Projekty miały włączone analizatory .NET, a reguły <code>CA1305</code>, <code>CA1307</code> i <code>CA2100</code> były traktowane jako błędy.</li>
+        <li><code>DateTime.Now</code> było zabronione przez <code>Microsoft.CodeAnalysis.BannedApiAnalyzers</code>. Starsze przeciążenie <code>AppointmentBook.Book</code> bez <code>asOf</code> obsłuż świadomie: albo wycisz regułę tylko w tym miejscu z uzasadnieniem w komentarzu, albo oznacz przeciążenie atrybutem <code>[Obsolete]</code> z datą usunięcia.</li>
+        <li>Zapytanie dnia było przepisane tak, żeby mogło korzystać z indeksu. Sam indeks nie wystarczy, jeśli warunek opakowuje kolumnę funkcją, jak <code>substr(a.Start, 1, 10)</code>.</li>
+        <li>Indeks złożony <code>(VetCode, Start)</code> obsługiwał wyszukiwanie kolizji i klucz obcy do <code>Vets</code>.</li>
+        <li>Każda poprawka wydajności miała pomiar przed i po: <code>EXPLAIN QUERY PLAN</code> na bazie z historią.</li>
+      </ol>
+    </div>
+
+    <h2>Kryteria akceptacji</h2>
+    <ol>
+      <li><code>dotnet build Clinic.slnx</code> nie zgłasza ostrzeżeń <code>CA*</code> ani <code>RS0030</code> poza świadomie obsłużonym przypadkiem z punktu 2 notatki.</li>
+      <li>Baza z historią wizyt z kilku lat powstaje po ustawieniu konfiguracji, np. <code>Clinic:SeedHistory=true</code>. Bez tego ustawienia dane startowe są takie same jak przed zmianą.</li>
+      <li>Na bazie z historią <code>EXPLAIN QUERY PLAN</code> zapytania dnia zawiera <code>SEARCH</code> z użyciem indeksu i nie zawiera <code>SCAN</code> tabeli <code>Appointments</code>. Warunek utrwala test.</li>
+      <li>Odpowiedzi API mają te same pola w tej samej kolejności co przed zmianą.</li>
+      <li>Reguły z poprzednich zadań nadal obowiązują. Snapshoty z zadań 1-3, łącznie z OpenAPI v1 i v2, są niezmienione.</li>
+    </ol>
+
+    <h2>Customizacja do przygotowania</h2>
+    <table>
+      <tr><th>Plik</th><th>Co ma zawierać</th></tr>
+      <tr><td><code>.github/agents/clinic-reviewer.agent.md</code></td><td>Agent tylko do odczytu, z narzędziami ograniczonymi do odczytu i wyszukiwania, który przegląda zmienione pliki <code>.cs</code>, <code>.sql</code> i <code>appsettings*.json</code>. Lista kontrolna zbiera reguły z całego ćwiczenia: warunki SQL niewykorzystujące indeksu i brak indeksu pod kluczem obcym, SQL sklejany z tekstu zamiast parametrów, <code>DateTime.Now</code> i formatowanie zależne od bieżącej kultury, nazwa flagi wpisana jako tekst albo flaga sprawdzana w <code>Clinic.Legacy</code>, <code>DELETE</code> na tabeli <code>Appointments</code>, dane osobowe w <code>detail</code> odpowiedzi ProblemDetails lub w logach, zmiana kontraktu v1 bez przeniesienia do <code>/api/v2</code>, test bez <code>asOf</code>. Wynik jako lista z plikiem, wierszem, regułą i uzasadnieniem.</td></tr>
+    </table>
+
+    <div class="done"><strong>Gotowe, gdy:</strong> agent <code>clinic-reviewer</code> uruchomiony na stanie sprzed zadania wskazuje co najmniej <code>substr</code> w <code>ListDay</code>, brak indeksów, <code>Convert.ToInt32</code> bez kultury i <code>DateTime.Now</code>, a na stanie po zadaniu nie zgłasza nic poza świadomie zaakceptowanymi decyzjami. <code>check-snapshots.ps1</code>, <code>check-contract.ps1</code> i <code>check-flags.ps1</code> kończą się sukcesem.</div>
+  </main>
+</section>
+
+<section class="tab page single" id="zadanie-5" role="tabpanel" hidden>
+  <main>
+    <h1>Zadanie 5. Usunięcie flagi</h1>
     <p class="meta">Sprzątanie po wdrożeniu. Customizacja: skill <code>feature-flag-removal</code>.</p>
 
     <div class="story">
@@ -466,9 +508,9 @@ Location: /api/appointments/5
   </main>
 </section>
 
-<section class="tab page single" id="zadanie-5" role="tabpanel" hidden>
+<section class="tab page single" id="zadanie-6" role="tabpanel" hidden>
   <main>
-    <h1>Zadanie 5. Decyzje architektoniczne</h1>
+    <h1>Zadanie 6. Decyzje architektoniczne</h1>
     <p class="meta">Dokumentacja decyzji jako ADR. Customizacja: skill <code>adr</code>.</p>
 
     <div class="story">
@@ -492,7 +534,7 @@ Location: /api/appointments/5
     <ol>
       <li>Powstają trzy ADR ze statusem <code>Zaakceptowana</code>: feature flagi przez <code>Microsoft.FeatureManagement</code> z rejestrem, wersjonowanie API przez ścieżkę, odwołanie wizyty bez usuwania wiersza.</li>
       <li>Każdy ADR opisuje alternatywę, którą odrzucono, i powód odrzucenia.</li>
-      <li>ADR o flagach wskazuje w Konsekwencjach koszt utrzymania flag i odsyła do procedury usuwania z zadania 4.</li>
+      <li>ADR o flagach wskazuje w Konsekwencjach koszt utrzymania flag i odsyła do procedury usuwania z zadania 5.</li>
       <li>Indeks w <code>docs/adr/README.md</code> zawiera wszystkie ADR z aktualnym statusem.</li>
     </ol>
 
